@@ -1,5 +1,7 @@
 # @dirgest/api
 
+Requires Node.js 20 or newer.
+
 **HTTP API and web UI for [dirgest](https://github.com/bobbybacklogs/dirgest).**
 
 [![npm](https://img.shields.io/npm/v/%40dirgest%2Fapi?logo=npm&color=cb3837)](https://www.npmjs.com/package/@dirgest/api)

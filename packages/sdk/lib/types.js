@@ -42,7 +42,7 @@
  */
 
 /**
- * @typedef {'balanced' | 'growth' | 'ux' | 'technical' | 'wild' | 'ai' | 'ai-wild'} SuggestionMode
+ * @typedef {'balanced' | 'growth' | 'ux' | 'technical' | 'wild' | 'ai' | 'ai-wild' | 'game'} SuggestionMode
  */
 
 /**

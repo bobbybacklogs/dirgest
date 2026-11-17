@@ -56,3 +56,12 @@ test('mock recommendations omit titles already excluded in project history', asy
   assert.equal(recommendations.some((recommendation) => recommendation.title === 'Project Health Summary'), false);
   await fs.rm(directory, { recursive: true, force: true });
 });
+
+
+test('game recommendations stay in the game lane and support the maximum count', async () => {
+  const recommendations = await getRecommendations({ name: 'Space Game' }, { mock: true, count: 20, focus: 'game' });
+  assert.equal(recommendations.length, 20);
+  assert.ok(recommendations.every((item) => item.mode === 'game' && item.prompt.includes('browser game')));
+  assert.throws(() => validateRecommendations({ recommendations: [{ ...recommendations[0], mode: 'ux' }] }, 1, 'game'), /invalid mode/);
+  await assert.rejects(getRecommendations({ name: 'Game' }, { mock: true, focus: 'unknown' }), /Unknown recommendation focus/);
+});

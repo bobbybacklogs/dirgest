@@ -239,3 +239,9 @@ test('getAskResponse with mock returns no-fit for abstract questions', async () 
   assert.equal(result.fit, false);
   assert.ok(result.alternative.length >= 80);
 });
+
+test('game mode produces browser game-focused mock suggestions', async () => {
+  const suggestions = await getSuggestions({ name: 'Space Game' }, { mock: true, mode: 'game' });
+  assert.equal(suggestions.length, 5);
+  assert.ok(suggestions.every((item) => item.prompt.includes('browser game')));
+});

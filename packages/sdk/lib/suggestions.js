@@ -4,9 +4,10 @@ import { buildCooldownFromConfig, defaultProviders, isMaskedSecret, MemoryKeySto
 import { readHistory, formatHistoryForPrompt, withoutExcludedSuggestions } from './history.js';
 
 const FEATURE_SCHEMA = { type: 'object', additionalProperties: false, required: ['suggestions'], properties: { suggestions: { type: 'array', minItems: 4, maxItems: 6, items: { type: 'object', additionalProperties: false, required: ['title', 'prompt'], properties: { title: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9 &/-]{2,59}$' }, prompt: { type: 'string', minLength: 80 } } } } } };
-export const SUGGESTION_MODES = ['balanced', 'growth', 'ux', 'technical', 'wild', 'ai', 'ai-wild'];
+export const SUGGESTION_MODES = ['balanced', 'growth', 'ux', 'technical', 'wild', 'ai', 'ai-wild', 'game'];
 
 const MODE_INSTRUCTIONS = {
+  game: 'Focus exclusively on features for the browser game itself: gameplay mechanics, progression, level design, controls, game feel, rendering, audio, accessibility, and performance as appropriate. Ground ideas in the actual game, genre and existing browser stack (such as Three.js, WebGL, Canvas or Phaser); do not assume a particular engine or invent a game. Avoid generic SaaS features, dashboards, marketing, and AI unless directly relevant to gameplay.',
   balanced: 'Balance practical product-next improvements across the project\'s most important user and engineering needs.',
   growth: 'Prioritize activation, retention, and monetization opportunities that fit the existing project.',
   ux: 'Prioritize reducing user friction and improving the end-to-end experience.',
@@ -30,6 +31,7 @@ function makePrompt(title, project) {
 
 function mockSuggestions(project, mode) {
   const titles = {
+    game: ['Responsive Player Controls', 'Gameplay Feedback Effects', 'Level Challenge Variations', 'Player Progress Saving', 'Accessible Game Controls'],
     balanced: ['Project Health Summary', 'Guided First Run', 'Actionable Error Messages', 'Focused Test Coverage', 'Configuration Input Validation'],
     growth: ['Guided Activation Checklist', 'Returning User Nudges', 'Value Milestone Tracking', 'Upgrade Readiness Signals', 'Referral Sharing Flow'],
     ux: ['Progressive Setup Guidance', 'Clearer Recovery Actions', 'Faster Common Workflows', 'Accessible Status Feedback', 'Contextual Empty States'],
@@ -38,7 +40,7 @@ function mockSuggestions(project, mode) {
     ai: ['Semantic Search Layer', 'Document Classification API', 'Inference Prompt Cache', 'Agent Tool Routing', 'Embedding Similarity Index'],
     'ai-wild': ['Autonomous Task Agents', 'Multimodal Content Understanding', 'Self Improving Prompt Loops', 'Cross Repo Knowledge Graph', 'Adaptive Inference Routing'],
   };
-  return titles[mode].map((title) => ({ title, prompt: makePrompt(title, project) }));
+  return titles[mode].map((title) => ({ title, prompt: mode === 'game' ? `Implement ${title.toLowerCase()} for the browser game ${project.name}. Review its existing gameplay and rendering stack first, fit the feature to its genre and controls, handle relevant browser input and performance constraints, and validate the result through focused gameplay testing.` : makePrompt(title, project) }));
 }
 
 export function validateSuggestions(payload) {

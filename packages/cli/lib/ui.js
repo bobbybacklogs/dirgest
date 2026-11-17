@@ -41,8 +41,8 @@ export function renderInspection(project) {
 
   return lines.join('\n');
 }
-export function renderRecommendHeader(project, count) {
-  return `\n${color(ANSI.bold + ANSI.cyan, project.name)} ${color(ANSI.dim, '|')} ${color(ANSI.dim, project.directory)}\n${color(ANSI.dim, `Top ${count} recommendations from a broad directory crawl across every suggestion category`)}`;
+export function renderRecommendHeader(project, count, focus) {
+  return `\n${color(ANSI.bold + ANSI.cyan, project.name)} ${color(ANSI.dim, '|')} ${color(ANSI.dim, project.directory)}\n${color(ANSI.dim, `Top ${count} ${focus === 'game' ? 'browser game recommendations' : 'recommendations'} from a broad directory crawl${focus === 'game' ? '' : ' across every suggestion category'}`)}`;
 }
 export function renderRecommendations(recommendations) {
   const count = recommendations.length;

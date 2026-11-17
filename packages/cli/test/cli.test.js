@@ -179,3 +179,35 @@ test('--review rejects unsupported feature file types', async () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /must be \.txt or \.md/);
 });
+
+test('backlog validates batch size and supports suggestion mode', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'dirgest-cli-backlog-'));
+  await writeFile(path.join(directory, 'package.json'), JSON.stringify({ name: 'backlog-test' }));
+  const run = (...args) => spawnSync(process.execPath, ['bin/dirgest.js', ...args, '--mock', '--no-update', '--dir', directory], { cwd: packageDirectory, encoding: 'utf8' });
+  const result = run('--backlog', '2', '--suggest', 'game');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Responsive Player Controls/);
+  assert.match(result.stdout, /Gameplay Feedback Effects/);
+  assert.doesNotMatch(result.stdout, /Level Challenge Variations/);
+  assert.match(result.stderr, /keeping all generated ideas/);
+  assert.equal(run('--backlog', '7', '--suggest').status, 2);
+  assert.equal(run('--backlog', '21').status, 2);
+  assert.equal(run('--backlog', '2x').status, 2);
+});
+
+
+test('backlog writes only selected markdown to piped stdout and saves the same handoff', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'dirgest-pipe-'));
+  await writeFile(path.join(directory, 'package.json'), JSON.stringify({ name: 'pipe-test' }));
+  const run = (...args) => spawnSync(process.execPath, ['bin/dirgest.js', '--backlog', '3', '--suggest', 'game', '--mock', '--no-update', '--dir', directory, ...args], { cwd: packageDirectory, encoding: 'utf8' });
+  const result = run('--select', '1,3');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^# pipe-test — Agent Backlog/);
+  assert.match(result.stdout, /Responsive Player Controls/);
+  assert.match(result.stdout, /Level Challenge Variations/);
+  assert.doesNotMatch(result.stdout, /Gameplay Feedback Effects|Saved |\x1b/);
+  const saved = result.stderr.match(/to (.+\.md)/)?.[1];
+  assert.ok(saved);
+  assert.equal(await (await import('node:fs/promises')).readFile(saved, 'utf8'), result.stdout);
+  assert.notEqual(run('--select', '4').status, 0);
+});

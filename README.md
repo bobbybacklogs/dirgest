@@ -33,8 +33,13 @@ That's it. Dirgest samples your project, works out what it actually is, and retu
 
 ```sh
 dirgest --suggest                      # 4-6 balanced ideas
-dirgest --suggest growth               # or: ux · technical · wild · ai · ai-wild
+dirgest --suggest growth               # or: ux · technical · wild · ai · ai-wild · game
+dirgest --suggest game                 # browser game mechanics, feel, levels, and more
 dirgest --recommend                    # crawl, then top 10 ideas across every category
+dirgest --recommend game               # browser game-focused recommendations
+dirgest --backlog 10 --recommend game  # curate an agent-ready Markdown backlog
+dirgest --backlog 5 --suggest game     # curate game suggestions (up to 6)
+dirgest --backlog 5 --select 1,3 | codex exec - # send selected tasks to Codex
 dirgest --recommend --count 15         # 5-20 recommendations (default 10)
 dirgest --ask "add a dark mode toggle" # does this idea fit? save to remember
 dirgest --review roadmap.md            # score a whole feature list
@@ -44,8 +49,9 @@ dirgest --history                      # what you've picked before
 
 | Flag | Does |
 |---|---|
-| `-s, --suggest [mode]` | `growth` · `ux` · `technical` · `wild` · `ai` · `ai-wild`, or omit for balanced |
-| `--recommend` | Crawl the repo and surface 5–20 top ideas across every category (default 10; use `--count`) |
+| `-s, --suggest [mode]` | `growth` · `ux` · `technical` · `wild` · `ai` · `ai-wild` · `game`, or omit for balanced |
+| `--backlog [1-20]` | Review and select ideas for a Markdown handoff in `.dirgest/backlogs/`; combine with `--suggest [mode]` or `--recommend [game]` |
+| `--recommend [game]` | Use `game` for browser game-focused ideas; otherwise crawl the repo and surface 5–20 top ideas across every category (default 10; use `--count`) |
 | `-a, --ask <question>` | Fit / no-fit verdict, with reasoning and a prompt or an alternative. In a real terminal, you can save the idea (or the recommended alternative) to history |
 | `-r, --review <file>` | Review a `.md` / `.txt` feature list against the codebase |
 | `-d, --dir <path>` | Target a different project (defaults to cwd) |
@@ -54,6 +60,8 @@ dirgest --history                      # what you've picked before
 | `--history` / `--clear-history` | Read or wipe `.dirgest/history.json` (selections and exclusions) |
 
 In a real terminal, suggestions open in an interactive browser — `↑`/`↓` or `j`/`k` to preview, `Enter` or `1`–`6` to pick, `x` to exclude, `a` for all, `q` to quit. Needs Node 26.4+; older versions fall back to a plain picker automatically.
+
+When backlog output is piped, the handoff is written to stdout and saved to `.dirgest/backlogs/`; prompts and status go to stderr. With a terminal, choose the tasks interactively. Without one, all ideas are kept unless you pass `--select 1,3` or `--select all`.
 
 Selections and exclusions are remembered in `.dirgest/history.json` and fed back into later prompts, so dirgest stops repeating ground you've already covered or dismissed. `--ask` offers the same save step after a good fit, or after you take the recommended alternative on a miss.
 
