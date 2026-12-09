@@ -1,6 +1,6 @@
 {
   "name": "@dirgest/api",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Dirgest API server",
   "type": "module",
   "keywords": [
@@ -38,13 +38,14 @@
     "start": "node ./bin/server.js",
     "build:web": "cd ../web && npm run build",
     "copy:web": "node -e \"const fs=require('fs');fs.rmSync('./dist',{recursive:true,force:true});fs.cpSync('../web/dist','./dist',{recursive:true})\"",
-    "prepublishOnly": "npm run build:web && npm run copy:web"
+    "prepack": "npm run build:web && npm run copy:web",
+    "prestart": "node -e \"if(require('fs').existsSync('../web/package.json'))require('child_process').execSync('npm run build:web && npm run copy:web',{stdio:'inherit'})\""
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@dirgest/sdk": "0.5.1",
+    "@dirgest/sdk": "0.5.2",
     "@hono/node-server": "^2.1.8",
     "hono": "^4.13.18"
   }

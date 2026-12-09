@@ -362,3 +362,56 @@ test('GET /jobs/:unknown returns 404', async () => {
   const res = await req('GET', '/api/v1/jobs/nonexistent');
   assert.equal(res.status, 404);
 });
+
+test('capabilities and game routes expose SDK modes and focus', async () => {
+  const capability = await req('GET', '/api/v1/capabilities');
+  assert.equal(capability.status, 200);
+  assert.deepEqual((await capability.json()).data.suggestionModes, (await import('@dirgest/sdk')).SUGGESTION_MODES);
+  const id = await uploadProject();
+  const suggested = await req('POST', `/api/v1/projects/${id}/suggestions`, { mode: 'game', mock: true });
+  assert.equal(suggested.status, 200);
+  assert.equal((await suggested.json()).data.mode, 'game');
+  for (const count of [5, 20]) {
+    const res = await req('POST', `/api/v1/projects/${id}/recommendations`, { count, focus: 'game', mock: true });
+    assert.equal(res.status, 200);
+    const { data } = await res.json();
+    assert.equal(data.count, count);
+    assert.equal(data.focus, 'game');
+    assert.equal(data.recommendations.length, count);
+    assert.ok(data.recommendations.every((idea) => idea.mode === 'game'));
+  }
+  const invalid = await req('POST', `/api/v1/projects/${id}/recommendations`, { focus: 'unknown', mock: true });
+  assert.equal(invalid.status, 400);
+});
+
+test('directory and uploaded inspections preserve crawl choice independently', async () => {
+  for (const crawl of [false, true]) {
+    const local = await req('POST', '/api/v1/projects/inspect', { directory: tempDir, crawl });
+    assert.equal(local.status, 201);
+    assert.equal((await local.json()).data.context.crawl, crawl);
+    const uploaded = await req('POST', '/api/v1/projects/inspect/upload', { files: [{ path: 'deep/game.js', content: 'export const game = true;' }], crawl });
+    assert.equal(uploaded.status, 201);
+    const { data } = await uploaded.json();
+    assert.equal(data.context.crawl, crawl);
+    assert.equal(data.context.tree.includes('deep/game.js'), crawl);
+  }
+  const invalid = await req('POST', '/api/v1/projects/inspect', { directory: tempDir, crawl: 'false' });
+  assert.equal(invalid.status, 400);
+});
+
+test('backlog exports curated tasks with the shared CLI format and no history mutation', async () => {
+  const id = await uploadProject();
+  const ideas = [{ title: 'Improve Game Controls', prompt: 'Implement accessible keyboard controls.', mode: 'game' }];
+  const before = await (await req('GET', `/api/v1/projects/${id}/history`)).json();
+  const res = await req('POST', `/api/v1/projects/${id}/backlog`, { source: 'recommend', ideas });
+  assert.equal(res.status, 200);
+  const { data } = await res.json();
+  assert.match(data.markdown, /Agent Backlog/);
+  assert.match(data.markdown, /Category: game/);
+  assert.match(data.markdown, /Implement accessible keyboard controls/);
+  const after = await (await req('GET', `/api/v1/projects/${id}/history`)).json();
+  assert.deepEqual(after.data.history, before.data.history);
+  for (const body of [{ ideas: [] }, { ideas: [null] }, { ideas, source: 'invalid' }, { ideas: Array(7).fill(ideas[0]), source: 'suggest' }]) {
+    assert.equal((await req('POST', `/api/v1/projects/${id}/backlog`, body)).status, 400);
+  }
+});

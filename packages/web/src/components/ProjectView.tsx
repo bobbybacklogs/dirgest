@@ -3,6 +3,7 @@ import type { FeatureReview, HistoryEntry, ProjectContext, SuggestionMode } from
 import { excludedEntries, savedPromptEntries } from '../lib/history';
 
 interface Props {
+  modes: SuggestionMode[];
   context: ProjectContext;
   history: HistoryEntry[];
   review: FeatureReview | null;
@@ -11,8 +12,6 @@ interface Props {
   onGenerateSuggestions: (mode: SuggestionMode) => void;
   onNavigate: (tab: 'suggest' | 'ask' | 'review' | 'saved' | 'history') => void;
 }
-
-const MODES: SuggestionMode[] = ['balanced', 'growth', 'ux', 'technical', 'wild', 'ai', 'ai-wild'];
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
@@ -38,6 +37,7 @@ function DepTags({ label, deps, className }: { label: string; deps: string[]; cl
 }
 
 export function ProjectView({
+  modes,
   context,
   history,
   review,
@@ -110,7 +110,7 @@ export function ProjectView({
           )}
         </div>
         <div className="mode-selector">
-          {MODES.map((mode) => (
+          {modes.map((mode) => (
             <button
               key={mode}
               className="mode-btn"

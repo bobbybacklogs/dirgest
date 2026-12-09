@@ -43,3 +43,13 @@ Rate limited to 60 requests per 60s window by default. Provider configuration ma
 Full documentation: **[github.com/bobbybacklogs/dirgest](https://github.com/bobbybacklogs/dirgest)**
 
 MIT © Bobby Backlogs
+
+## CLI parity
+
+- `GET /api/v1/capabilities` reports SDK suggestion modes (including `game`).
+- `POST /projects/inspect` accepts `{ directory, crawl }`; crawl defaults to true, like CLI inspect. Paths refer to the API host.
+- Upload inspection accepts `{ files, name?, crawl? }`; crawl expands the sample and includes the uploaded file layout. It cannot discover files that were not uploaded.
+- Recommendations accept `{ count: 5..20, focus?: "game", mock? }`.
+- `POST /projects/:id/backlog` accepts curated `ideas` (title, prompt, optional mode), `source: "suggest" | "recommend"`, and optional suggestion `mode`. Returns Markdown in the CLI's agent handoff format; accepts 1–6 suggestions or 1–20 recommendations. The web lets users select individual tasks or all tasks and download the handoff. CLI-only flags for terminal interaction and npm updates do not apply to HTTP.
+
+From source, run `npm ci` at the repo root, then `npm start --workspace=@dirgest/api` to build and serve the current web source. Generated bundles and JavaScript siblings are no longer tracked. `npm pack --workspace=@dirgest/api` rebuilds/copies the web UI through `prepack`, so package consumers receive current assets. Publishing requires releasing SDK 0.5.2 before the API/CLI packages; this PR does not publish packages.

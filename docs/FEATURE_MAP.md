@@ -2,7 +2,9 @@
 
 Truthful inventory of what the monorepo implements today. Statuses are from source inspection plus the default verify command. They are **not** copied from `ROADMAP.md` or marketing copy.
 
-Last bootstrap: 2026-09-21. Default verify: `npm run verify` (`npm test --workspaces`).
+Current parity verification: 2026-12-09, [GitHub Actions](https://github.com/bobbybacklogs/dirgest/actions/runs/48347959518). API 38 pass; CLI 19 pass; SDK 101 pass; web typecheck and production build passed. Chromium exercised the served bundle: API-host directory inspection, game suggestions, 20 game-focused recommendations, select-all backlog download, and no emitted JavaScript in source. This does not prove live model calls, interactive CLI behavior, or every web flow.
+
+The inventory below began as the 2026-09-21 bootstrap; older counts are historical. Default verify: `npm run verify` (`npm test --workspaces`).
 
 Proof (this environment, no secrets):
 
@@ -42,7 +44,7 @@ Public exports: `packages/sdk/lib/index.js`. Types: `packages/sdk/lib/types.js` 
 | sdk-crawl | `inspectProject(dir, { crawl: true })` up to 2,000 discovered / 96 sampled / 36k chars + tree | Proven | scanner crawl test |
 | sdk-build-context | `buildProjectContext(dir, files, meta)` from pre-loaded files | Proven | scanner `buildProjectContext` tests |
 | sdk-analysis | Language / framework / type / entry points / categorized deps + summary | Proven | scanner detect* tests |
-| sdk-suggest-mock | `getSuggestions(ctx, { mock: true, mode })` 4–6 titled prompts; modes `balanced\|growth\|ux\|technical\|wild\|ai\|ai-wild`; honors exclusions | Proven | `packages/sdk/test/suggestions.test.js` |
+| sdk-suggest-mock | `getSuggestions(ctx, { mock: true, mode })` 4–6 titled prompts; modes `balanced\|growth\|ux\|technical\|wild\|ai\|ai-wild\|game`; honors exclusions | Proven | `packages/sdk/test/suggestions.test.js` |
 | sdk-recommend-mock | `getRecommendations(ctx, { mock: true, count })` 5–20 cross-category picks with `mode` tags; honors exclusions | Proven | `packages/sdk/test/recommendations.test.js` |
 | sdk-ask-mock | `getAskResponse(ctx, q, { mock: true })` fit/no-fit via verb heuristic, not a model | Proven | mock ask tests |
 | sdk-review-mock | `readFeatureFile` / `parseFeatureList` / `reviewFeatures(..., { mock: true })` `.md`/`.txt`, 64 KB, 40 features | Proven | `packages/sdk/test/features.test.js` |
@@ -86,18 +88,18 @@ Hono app: `packages/api/lib/server.js`. Routes under `/api/v1`. Process: `node p
 |---|---|---|---|
 | api-healthz | `GET /healthz` → `{ ok, version: "v1" }` | Proven | `packages/api/test/api.test.js` |
 | api-envelope | `{ ok, data\|error, meta: { version, timestamp } }` | Proven | success + error envelope tests |
-| api-inspect-dir | `POST /projects/inspect` `{ directory }` | Proven | scans a temp dir |
-| api-inspect-upload | `POST /projects/inspect/upload` `{ files, name? }` | Proven | upload + cache-hit tests |
+| api-inspect-dir | `POST /projects/inspect` `{ directory, crawl? }` | Proven | scans a temp dir |
+| api-inspect-upload | `POST /projects/inspect/upload` `{ files, name?, crawl? }` | Proven | upload + cache-hit tests |
 | api-get-project | `GET /projects/:id` in-memory cache | Proven | |
 | api-suggest-mock | `POST /projects/:id/suggestions` `{ mode, mock: true }` | Proven | |
-| api-recommend-mock | `POST /projects/:id/recommendations` `{ count?, mock: true }` | Proven | |
+| api-recommend-mock | `POST /projects/:id/recommendations` `{ count?, focus?: "game", mock: true }` | Proven | |
 | api-ask-mock | `POST /projects/:id/ask` `{ question, mock: true }` | Proven | |
 | api-review-mock | `POST /projects/:id/review` `{ content, filename }` or `{ features[] }` | Proven | |
 | api-history | `GET` / `POST` / `DELETE /projects/:id/history` | Proven | writes via SDK to `context.directory` |
 | api-auth | `DIRGEST_API_KEYS` → `X-API-Key` or `api_key`; open when unset | Proven | 401 / 403 / pass-through tests |
 | api-jobs | `POST /projects/:id/inspect/async` + `GET /jobs/:id` | Proven | 202 + poll; `:id` is unused by the handler |
 | api-cors-logger | `hono/cors` + `hono/logger` on `/api/*` | Code-inspected | Wired in `createApp`; no assertion |
-| api-static-web | Serves `packages/api/dist` unless `DIRGEST_SERVE_WEB=false` | Code-inspected | `bin/server.js`. Not hit by API tests. Bundle freshness is a publish script, not CI. |
+| api-static-web | Serves `packages/api/dist` unless `DIRGEST_SERVE_WEB=false` | Proven | Chromium smoke uses the production bundle. Source npm start and package prepack rebuild assets; CI checks build and pack. |
 | api-rate-limit | `DIRGEST_RATE_LIMIT_*`; `429` + `Retry-After` + `X-RateLimit-*` | Code-inspected | Middleware exists. Tests raise the limit to 1000 and never assert 429. |
 | api-suggest-live | suggestions/ask/review without `mock` | Unverified | Env-gated. Same key/bridge requirement as the SDK. |
 | api-cache-scope | `ProjectCache` is process memory only | Gap | Restart loses projects. Content-hash id ignores file bytes (uses path + length). |
@@ -114,25 +116,25 @@ React + TypeScript + Vite. Dev server `:5173` proxies `/api` and `/healthz` to `
 | ID | Behavior | Status | Evidence / notes |
 |---|---|---|---|
 | web-typecheck | `tsc --noEmit` | Proven | `packages/web` workspace `test` |
-| web-upload-ui | Drop zone / file input → `POST /api/v1/projects/inspect/upload` | Code-inspected | `ProjectUpload` + `App.handleUpload`. Input has `multiple` but **no** `webkitdirectory`. Click-to-open is files, not a folder picker. |
+| web-upload-ui | Drop zone / file input → `POST /api/v1/projects/inspect/upload` | Code-inspected | `ProjectUpload` + `App.handleUpload`. Separate file and folder pickers exist; directory inspection on the API host is exercised by Chromium. |
 | web-project-view | Renders name, language, framework, type, files, deps, summary | Code-inspected | `ProjectView.tsx` |
-| web-suggest-ui | Mode buttons; cards; copy; record; exclude | Code-inspected | Always calls `getSuggestions(..., true)` — **mock hardcoded** |
-| web-ask-ui | Question → verdict; copy; remember | Code-inspected | Always `askQuestion(..., true)` — mock hardcoded |
-| web-review-ui | `.md`/`.txt` upload ≤64 KB | Code-inspected | Always `reviewFeatures(..., true)` — mock hardcoded |
+| web-suggest-ui | Mode buttons; cards; copy; record; exclude | Code-inspected | SDK capability modes including game; live/mock toggle; count/focus controls; selected backlog export. Game/count/focus/export exercised in Chromium. |
+| web-ask-ui | Question → verdict; copy; remember | Code-inspected | Uses the live/mock preference; browser ask flow remains code-inspected. |
+| web-review-ui | `.md`/`.txt` upload ≤64 KB | Code-inspected | Uses the live/mock preference; browser review flow remains code-inspected. |
 | web-history-ui | List + clear | Code-inspected | `HistoryPanel`; load on tab click |
 | web-errors-toast | Upload/generate failures → toast | Code-inspected | No empty/error-state tests |
-| web-live-llm | Browser-driven live suggestions/ask/review | Gap | README: “same five capabilities from the browser.” `App.tsx` passes `mock: true` on all three. No UI toggle. |
+| web-live-llm | Browser-driven live suggestions/ask/review | Unverified | Live/mock toggle reaches the API. Real model calls have not been exercised. |
 | web-async-jobs | Large-project async inspect | Gap | `inspectAsync` / `getJob` exist in `api/client.ts` and are unused by `App.tsx`. |
-| web-e2e | Browser or component tests | Gap | No Playwright/Cypress/RTL. `test` is tsc. |
-| web-folder-ingest | “Drop your project” as a directory | Gap | Click path cannot select a directory. Folder drag depends on the browser filling `FileList`. Files >512 KB are silently skipped. |
+| web-e2e | Browser smoke | Proven | CI runs `scripts/smoke-web.mjs` against the served production bundle. Workspace `test` remains typecheck. |
+| web-folder-ingest | “Drop your project” as a directory | Gap | Folder picker uses `webkitdirectory`; folder drag still depends on browser `FileList` behavior. Files >512 KB are skipped; neither browser upload path is covered by the new smoke. |
 
 ---
 
 ## Cross-cutting gaps (do not hide)
 
-- **No CI** in this repo (no GitHub Actions / other workflow files).
+- CI now verifies workspaces, production UI, Chromium smoke, and API package contents.
 - **No live-LLM test** in default verify. Mock output is deterministic and is not model quality.
-- **Web is a mock client** for suggest / ask / review even when the API has keys.
+- Web supports live/mock selection; live model behavior remains unverified.
 - **CLI cannot use the HTTP API** (transport is not swappable).
 - **Gate 5 candidates are absent**: GitHub ingest, IDE adapters, webhooks, hosted multi-tenancy, billing, export-to-tracker, custom modes.
 - **OpenAPI / generated SDK docs** are listed under ROADMAP cross-cutting concerns and are not in the tree.
@@ -140,3 +142,9 @@ React + TypeScript + Vite. Dev server `:5173` proxies `/api` and `/healthz` to `
 ## How to re-verify
 
 Follow [`.agents/skills/verify-dirgest/SKILL.md`](../.agents/skills/verify-dirgest/SKILL.md). Default: `npm run verify`. Promote a row to Proven only with a fresh transcript. Live LLM stays Unverified unless keys or a bridge were actually used.
+
+## CLI/API/web parity contract
+
+The API exposes SDK modes through `GET /api/v1/capabilities`; both web mode pickers consume it. Game-focused recommendations use the SDK's `focus` option and support 5–20 results. Crawl is explicit on uploaded and API-host directory inspection; upload crawl cannot discover absent files. Curated backlog export accepts 1–6 suggestions or 1–20 recommendations and uses the SDK formatter shared with the CLI. Export downloads Markdown instead of writing into a browser user's source tree. Terminal selection, stdout redirection, and npm update flags are CLI-specific.
+
+Generated `src/*.js` siblings and bundled `dist` directories are no longer tracked. Web builds use `tsc --noEmit`, source API startup builds the UI, and API packing rebuilds/copies the UI. SDK/API/CLI release versions are prepared together; npm publication remains a separate action.

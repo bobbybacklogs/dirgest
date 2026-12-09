@@ -25,6 +25,8 @@ export interface ProjectContext {
   summary: string | null;
   metadata: ProjectMetadata;
   sample: string;
+  crawl: boolean;
+  tree: string;
   files: ProjectFile[];
   dependencies: ProjectDependencies;
   entryPoints: string[];
@@ -42,7 +44,7 @@ export interface Recommendation extends Suggestion {
   mode: SuggestionMode;
 }
 
-export type SuggestionMode = 'balanced' | 'growth' | 'ux' | 'technical' | 'wild' | 'ai' | 'ai-wild';
+export type SuggestionMode = 'balanced' | 'growth' | 'ux' | 'technical' | 'wild' | 'ai' | 'ai-wild' | 'game';
 
 export interface AskResponseFit {
   fit: true;

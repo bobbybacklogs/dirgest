@@ -1,7 +1,9 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 
 interface Props {
-  onUpload: (files: { path: string; content: string }[]) => void;
+  onUpload: (files: { path: string; content: string }[], crawl: boolean) => void;
+  onInspectDirectory: (directory: string, crawl: boolean) => void;
+  busy: boolean;
 }
 
 async function readFiles(fileList: FileList): Promise<{ path: string; content: string }[]> {
@@ -15,7 +17,9 @@ async function readFiles(fileList: FileList): Promise<{ path: string; content: s
   return files;
 }
 
-export function ProjectUpload({ onUpload }: Props) {
+export function ProjectUpload({ onUpload, onInspectDirectory, busy }: Props) {
+  const [crawl, setCrawl] = useState(true);
+  const [directory, setDirectory] = useState('');
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -28,16 +32,16 @@ export function ProjectUpload({ onUpload }: Props) {
 
   const handleFiles = useCallback(
     async (fileList: FileList | null) => {
-      if (!fileList || fileList.length === 0) return;
+      if (busy || !fileList || fileList.length === 0) return;
       const files = await readFiles(fileList);
       if (files.length === 0) {
         setError('No readable source files under 512 KB were found.');
         return;
       }
       setError(null);
-      onUpload(files);
+      onUpload(files, crawl);
     },
-    [onUpload],
+    [onUpload, crawl, busy],
   );
 
   return (
@@ -55,6 +59,12 @@ export function ProjectUpload({ onUpload }: Props) {
         </ul>
       </section>
 
+      <label><input type="checkbox" checked={crawl} disabled={busy} onChange={(event) => setCrawl(event.target.checked)} /> Broader project context (crawl)</label>
+      <form onSubmit={(event) => { event.preventDefault(); if (directory.trim() && !busy) onInspectDirectory(directory.trim(), crawl); }}>
+        <label>Directory on the API host <input value={directory} disabled={busy} onChange={(event) => setDirectory(event.target.value)} placeholder="/path/to/project" /></label>
+        <button className="btn" disabled={busy || !directory.trim()}>Inspect directory</button>
+        <p>Use a path on the machine running dirgest-api, or upload files below.</p>
+      </form>
       <div
         className={`upload-zone ${dragOver ? 'drag-over' : ''}`}
         onDragOver={(e) => {
@@ -91,10 +101,10 @@ export function ProjectUpload({ onUpload }: Props) {
         <h3>Drop a project folder</h3>
         <p>or choose files from disk. Analysis stays on this machine until you generate ideas.</p>
         <div className="quick-row">
-          <button className="btn btn-primary" type="button" onClick={() => folderRef.current?.click()}>
+          <button className="btn btn-primary" type="button" disabled={busy} onClick={() => folderRef.current?.click()}>
             Choose folder
           </button>
-          <button className="btn" type="button" onClick={() => filesRef.current?.click()}>
+          <button className="btn" type="button" disabled={busy} onClick={() => filesRef.current?.click()}>
             Choose files
           </button>
         </div>
