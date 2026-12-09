@@ -6,3 +6,4 @@ packages/web/src/**/*.js
 *.tsbuildinfo
 packages/web/dist/
 packages/api/dist/
+*.tgz

@@ -39,7 +39,7 @@
     "build:web": "cd ../web && npm run build",
     "copy:web": "node -e \"const fs=require('fs');fs.rmSync('./dist',{recursive:true,force:true});fs.cpSync('../web/dist','./dist',{recursive:true})\"",
     "prepack": "npm run build:web && npm run copy:web",
-    "prestart": "npm run build:web && npm run copy:web"
+    "prestart": "node -e \"if(require('fs').existsSync('../web/package.json'))require('child_process').execSync('npm run build:web && npm run copy:web',{stdio:'inherit'})\""
   },
   "engines": {
     "node": ">=20"
