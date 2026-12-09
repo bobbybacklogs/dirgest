@@ -2,3 +2,7 @@ node_modules/
 coverage/
 .env
 .env.*
+packages/web/src/**/*.js
+*.tsbuildinfo
+packages/web/dist/
+packages/api/dist/

@@ -4,3 +4,5 @@ export { getRecommendations, validateRecommendations, normalizeRecommendationCou
 export { reviewFeatures, readFeatureFile, parseFeatureFile, parseFeatureList, splitFeatureEntry, dedupeFeatures, validateFeatureReview, FEATURE_FILE_EXTENSIONS, MAX_FEATURE_FILE_BYTES, MAX_FEATURES } from './features.js';
 export { readHistory, writeHistory, clearHistory, historyPath, formatHistoryForPrompt, titleFromPrompt, askHistoryEntry, recommendHistoryEntry, excludeHistoryEntry, withoutExcludedSuggestions, isExcludedEntry, savedPromptEntries, formatSavedPrompts } from './history.js';
 export { parseSelection, selectedSuggestionEntries, isExcludeChoice } from './selection-internal.js';
+
+export { formatBacklog } from './backlog.js';

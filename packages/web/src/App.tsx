@@ -47,9 +47,12 @@ function isAbortError(err: unknown): boolean {
 }
 
 export function App() {
+  const [modes, setModes] = useState<SuggestionMode[]>([]);
   const [project, setProject] = useState<ProjectState | null>(null);
   const [tab, setTab] = useState<Tab>('understand');
   const [suggestions, setSuggestions] = useState<Array<Suggestion | Recommendation>>([]);
+  const [batchSource, setBatchSource] = useState<'suggest' | 'recommend'>('suggest');
+  const [batchMock, setBatchMock] = useState(false);
   const [activeMode, setActiveMode] = useState<SuggestionMode>('balanced');
   const [askResponse, setAskResponse] = useState<AskResponse | null>(null);
   const [review, setReview] = useState<FeatureReview | null>(null);
@@ -67,6 +70,10 @@ export function App() {
     setToast(msg);
     setTimeout(() => setToast(null), 2200);
   }, []);
+
+  useEffect(() => {
+    void api.getCapabilities().then((result) => setModes(result.suggestionModes)).catch(() => showToast('Failed to load API capabilities'));
+  }, [showToast]);
 
   useEffect(() => {
     try {
@@ -99,7 +106,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [openTab, project]);
 
-  const handleUpload = useCallback(async (files: { path: string; content: string }[]) => {
+  const handleUpload = useCallback(async (files: { path: string; content: string }[], crawl: boolean) => {
     setLoading('Analyzing project…');
     try {
       const packageFile = files.find((f) => f.path === 'package.json' || f.path.endsWith('/package.json'));
@@ -107,6 +114,7 @@ export function App() {
       const result = await api.inspectUpload(
         files.map((f) => ({ path: f.path, content: f.content })),
         name,
+        crawl,
       );
       setProject({ id: result.id, context: result.context });
       setSuggestions([]);
@@ -140,6 +148,8 @@ export function App() {
         const result = await api.getSuggestions(project.id, mode, mock, controller.signal);
         if (seq !== generateSeq.current) return;
         setSuggestions(result.suggestions);
+        setBatchSource('suggest');
+        setBatchMock(mock);
       } catch (err) {
         if (seq !== generateSeq.current || isAbortError(err)) return;
         showToast(err instanceof Error ? err.message : 'Failed to generate suggestions');
@@ -150,7 +160,7 @@ export function App() {
     [project, showToast, mock],
   );
 
-  const handleGenerateRecommendations = useCallback(async () => {
+  const handleGenerateRecommendations = useCallback(async (count = 10, focus?: 'game') => {
     if (!project) return;
     const seq = ++generateSeq.current;
     generateAbort.current?.abort();
@@ -159,9 +169,11 @@ export function App() {
     setTab('suggest');
     setLoading(mock ? 'Generating mock recommendations…' : 'Generating cross-category recommendations…');
     try {
-      const result = await api.getRecommendations(project.id, 10, mock, controller.signal);
+      const result = await api.getRecommendations(project.id, count, mock, controller.signal, focus);
       if (seq !== generateSeq.current) return;
       setSuggestions(result.recommendations);
+      setBatchSource('recommend');
+      setBatchMock(mock);
     } catch (err) {
       if (seq !== generateSeq.current || isAbortError(err)) return;
       showToast(err instanceof Error ? err.message : 'Failed to generate recommendations');
@@ -169,6 +181,36 @@ export function App() {
       if (seq === generateSeq.current) setLoading(null);
     }
   }, [project, showToast, mock]);
+
+  const handleInspectDirectory = useCallback(async (directory: string, crawl: boolean) => {
+    setLoading('Analyzing directory on the API host…');
+    try {
+      const result = await api.inspectDirectory(directory, crawl);
+      setProject(result);
+      setSuggestions([]);
+      setAskResponse(null);
+      setReview(null);
+      setHistory([]);
+      setTab('understand');
+      const recorded = await api.getHistory(result.id);
+      setHistory(recorded.history);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Inspection failed');
+    } finally { setLoading(null); }
+  }, [showToast]);
+
+  const handleExportBacklog = useCallback(async (ideas: Array<Suggestion | Recommendation>) => {
+    if (!project) return;
+    try {
+      const { markdown } = await api.exportBacklog(project.id, ideas, batchSource, activeMode);
+      const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'dirgest-backlog.md';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { showToast(err instanceof Error ? err.message : 'Export failed'); }
+  }, [project, batchSource, activeMode, showToast]);
 
   const handleAsk = useCallback(
     async (question: string) => {
@@ -298,7 +340,7 @@ export function App() {
 
       <main className="app">
         {!project ? (
-          <ProjectUpload onUpload={handleUpload} />
+          <ProjectUpload onUpload={handleUpload} onInspectDirectory={handleInspectDirectory} busy={Boolean(loading)} />
         ) : (
           <>
             <nav className="tabs" aria-label="Workspace">
@@ -320,6 +362,7 @@ export function App() {
 
             {tab === 'understand' && (
               <ProjectView
+                modes={modes}
                 context={project.context}
                 history={history}
                 review={review}
@@ -331,12 +374,15 @@ export function App() {
             )}
             {tab === 'suggest' && (
               <SuggestionPanel
+                modes={modes}
                 suggestions={suggestions}
                 activeMode={activeMode}
-                mock={mock}
+                mock={batchMock}
                 generating={Boolean(loading)}
                 savedTitles={savedTitles}
                 onGenerate={handleGenerateSuggestions}
+                source={batchSource}
+                onExport={handleExportBacklog}
                 onRecommend={handleGenerateRecommendations}
                 onRecord={handleRecordSelection}
               />

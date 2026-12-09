@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { buildProjectContext, inspectProject, getSuggestions, getRecommendations, getAskResponse, parseFeatureList, reviewFeatures, readHistory, clearHistory, writeHistory, FEATURE_FILE_EXTENSIONS, MAX_FEATURE_FILE_BYTES, MAX_FEATURES, isValidSuggestionMode, normalizeRecommendationCount } from '@dirgest/sdk';
+import { buildProjectContext, inspectProject, getSuggestions, getRecommendations, getAskResponse, parseFeatureList, reviewFeatures, readHistory, clearHistory, writeHistory, FEATURE_FILE_EXTENSIONS, MAX_FEATURE_FILE_BYTES, MAX_FEATURES, isValidSuggestionMode, normalizeRecommendationCount, SUGGESTION_MODES, formatBacklog } from '@dirgest/sdk';
 
 const API_VERSION = 'v1';
 
@@ -25,11 +25,12 @@ export function createRoutes(cache, jobs) {
 
   // POST /projects/inspect — scan a local directory
   app.post('/projects/inspect', async (c) => {
-    const { directory } = await c.req.json();
+    const { directory, crawl = true } = await c.req.json();
     if (!directory || typeof directory !== 'string') return fail('bad-request', 'A "directory" string is required.');
     try {
-      const context = await inspectProject(directory);
-      const id = cache.createId(context.files);
+      if (typeof crawl !== 'boolean') return fail('bad-request', '"crawl" must be a boolean.');
+      const context = await inspectProject(directory, { crawl });
+      const id = `${cache.createId(context.files)}${crawl ? '-crawl' : ''}`;
       cache.set(id, context);
       return ok({ id, context }, 201);
     } catch (error) {
@@ -40,21 +41,37 @@ export function createRoutes(cache, jobs) {
 
   // POST /projects/inspect/upload — build context from uploaded files
   app.post('/projects/inspect/upload', async (c) => {
-    const { files, name } = await c.req.json();
+    const { files, name, crawl = false } = await c.req.json();
     if (!Array.isArray(files) || files.length === 0) return fail('bad-request', 'A "files" array with at least one file is required.');
     for (const file of files) {
       if (!file.path || typeof file.content !== 'string') return fail('bad-request', 'Each file must have a "path" string and "content" string.');
     }
-    const id = cache.createId(files);
+    if (typeof crawl !== 'boolean') return fail('bad-request', '"crawl" must be a boolean.');
+    const id = `${cache.createId(files)}${crawl ? '-crawl' : ''}`;
     if (cache.has(id)) return ok({ id, context: cache.get(id) });
     let packageMetadata;
     const packageFile = files.find((f) => f.path === 'package.json');
     if (packageFile) {
       try { packageMetadata = JSON.parse(packageFile.content); } catch { packageMetadata = undefined; }
     }
-    const context = buildProjectContext(name || id, files, packageMetadata);
+    const context = buildProjectContext(name || id, files, packageMetadata, { crawl, tree: crawl ? files.map((file) => file.path).join('\n') : '' });
     cache.set(id, context);
     return ok({ id, context }, 201);
+  });
+
+  app.get('/capabilities', () => ok({ suggestionModes: SUGGESTION_MODES, recommendationFocuses: ['game'], recommendationCount: { min: 5, max: 20, default: 10 } }));
+
+  // Export only the user's curated tasks; never execute them or write to their tree.
+  app.post('/projects/:id/backlog', async (c) => {
+    const id = c.req.param('id');
+    const context = cache.get(id);
+    if (!context) return fail('not-found', `Project ${id} not found. Inspect it first.`, 404);
+    const { ideas, source = 'suggest', mode = 'balanced' } = await c.req.json();
+    if (!['suggest', 'recommend'].includes(source) || !validateMode(mode)) return fail('bad-request', 'Invalid backlog source or mode.');
+    if (!Array.isArray(ideas) || ideas.length < 1 || ideas.length > (source === 'suggest' ? 6 : 20)) return fail('bad-request', 'Choose 1–6 suggestions or 1–20 recommendations.');
+    if (ideas.some((idea) => !idea || typeof idea.title !== 'string' || !idea.title.trim() || typeof idea.prompt !== 'string' || !idea.prompt.trim() || (idea.mode !== undefined && !validateMode(idea.mode)))) return fail('bad-request', 'Each task needs a title, prompt, and valid optional mode.');
+    const markdown = formatBacklog(context, ideas.map((suggestion) => ({ suggestion })), { source, mode });
+    return ok({ id, markdown });
   });
 
   // GET /projects/:id — retrieve a cached project context
@@ -71,7 +88,7 @@ export function createRoutes(cache, jobs) {
     const context = cache.get(id);
     if (!context) return fail('not-found', `Project ${id} not found. Inspect it first.`, 404);
     const { mode = 'balanced', mock = false } = await c.req.json().catch(() => ({}));
-    if (!validateMode(mode)) return fail('bad-request', `Invalid mode "${mode}". Choose from: balanced, growth, ux, technical, wild, ai, ai-wild.`);
+    if (!validateMode(mode)) return fail('bad-request', `Invalid mode "${mode}". Choose from: ${SUGGESTION_MODES.join(', ')}.`);
     const environment = Object.fromEntries(Object.entries(process.env).filter(([, v]) => typeof v === 'string'));
     const suggestions = await getSuggestions(context, { mode, mock, environment });
     return ok({ id, mode, suggestions });
@@ -82,15 +99,17 @@ export function createRoutes(cache, jobs) {
     const id = c.req.param('id');
     const context = cache.get(id);
     if (!context) return fail('not-found', `Project ${id} not found. Inspect it first.`, 404);
-    const { count = 10, mock = false } = await c.req.json().catch(() => ({}));
+    const { count = 10, mock = false, focus } = await c.req.json().catch(() => ({}));
+    if (focus !== undefined && focus !== 'game') return fail('bad-request', 'Recommendation focus must be "game" when supplied.');
+    let normalizedCount;
     try {
-      normalizeRecommendationCount(count);
+      normalizedCount = normalizeRecommendationCount(count);
     } catch (error) {
       return fail('bad-request', error.message);
     }
     const environment = Object.fromEntries(Object.entries(process.env).filter(([, v]) => typeof v === 'string'));
-    const recommendations = await getRecommendations(context, { count, mock, environment });
-    return ok({ id, count, recommendations });
+    const recommendations = await getRecommendations(context, { count: normalizedCount, focus, mock, environment });
+    return ok({ id, count: normalizedCount, focus, recommendations });
   });
 
   // POST /projects/:id/ask — evaluate a feature idea
@@ -175,11 +194,12 @@ export function createRoutes(cache, jobs) {
 
   // POST /projects/:id/inspect/async — async inspection for large repos
   app.post('/projects/:id/inspect/async', async (c) => {
-    const { directory } = await c.req.json();
+    const { directory, crawl = true } = await c.req.json();
     if (!directory || typeof directory !== 'string') return fail('bad-request', 'A "directory" string is required.');
+    if (typeof crawl !== 'boolean') return fail('bad-request', '"crawl" must be a boolean.');
     const job = jobs.create(async () => {
-      const context = await inspectProject(directory);
-      const projectId = cache.createId(context.files);
+      const context = await inspectProject(directory, { crawl });
+      const projectId = `${cache.createId(context.files)}${crawl ? '-crawl' : ''}`;
       cache.set(projectId, context);
       return { id: projectId, context };
     });

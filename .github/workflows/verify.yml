@@ -1,0 +1,30 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+        env:
+          DIRGEST_SKIP_UPDATE_CHECK: '1'
+      - run: npm run build:web --workspace=@dirgest/api && npm run copy:web --workspace=@dirgest/api
+      - name: Install browser smoke runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dirgest-browser" --no-package-lock playwright
+          "$RUNNER_TEMP/dirgest-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check the shipped web bundle
+        run: node scripts/smoke-web.mjs
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/dirgest-browser/node_modules/playwright/index.mjs
+      - name: Check package contents
+        run: npm pack --workspace=@dirgest/api --dry-run

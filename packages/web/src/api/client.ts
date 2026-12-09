@@ -28,10 +28,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export async function inspectUpload(
   files: ProjectFile[],
   name?: string,
+  crawl = false,
 ): Promise<InspectResult> {
   return request<InspectResult>('/api/v1/projects/inspect/upload', {
     method: 'POST',
-    body: JSON.stringify({ files, name }),
+    body: JSON.stringify({ files, name, crawl }),
   });
 }
 
@@ -57,10 +58,11 @@ export async function getRecommendations(
   count = 10,
   mock = false,
   signal?: AbortSignal,
+  focus?: 'game',
 ): Promise<RecommendationsResult> {
   return request<RecommendationsResult>(`/api/v1/projects/${id}/recommendations`, {
     method: 'POST',
-    body: JSON.stringify({ count, mock }),
+    body: JSON.stringify({ count, mock, focus }),
     signal,
   });
 }
@@ -121,4 +123,16 @@ export async function inspectAsync(
 
 export async function getJob(id: string): Promise<JobResult> {
   return request<JobResult>(`/api/v1/jobs/${id}`);
+}
+
+export async function inspectDirectory(directory: string, crawl = true): Promise<InspectResult> {
+  return request<InspectResult>('/api/v1/projects/inspect', { method: 'POST', body: JSON.stringify({ directory, crawl }) });
+}
+
+export async function exportBacklog(id: string, ideas: Array<{ title: string; prompt: string; mode?: SuggestionMode }>, source: 'suggest' | 'recommend', mode: SuggestionMode): Promise<{ markdown: string }> {
+  return request<{ markdown: string }>(`/api/v1/projects/${id}/backlog`, { method: 'POST', body: JSON.stringify({ ideas, source, mode }) });
+}
+
+export async function getCapabilities(): Promise<{ suggestionModes: SuggestionMode[] }> {
+  return request<{ suggestionModes: SuggestionMode[] }>('/api/v1/capabilities');
 }
